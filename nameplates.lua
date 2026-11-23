@@ -73,6 +73,7 @@ local colors = setmetatable({
     health = healthColor,
     execute = CreateColor( 1, 0, 0.8 ),
     aggro_lost = CreateColor( 0.6, 0, 1),
+    aggro_gained = CreateColor( 1, 0.4, 0.7 ),
     aggro_transitioning = CreateColor( 1, 0.4, 0),
     aggro_offtank = CreateColor( 0, 1, 0.5),
 
@@ -327,6 +328,8 @@ function UnitEventHandler:UNIT_AURA(event, unit)
 end
 ]]
 
+
+UnitEventHandler:RegisterEvent("UNIT_TARGET")
 -- Health
 UnitEventHandler:RegisterEvent('UNIT_HEALTH')
 UnitEventHandler:RegisterEvent('UNIT_MAXHEALTH')
@@ -465,7 +468,26 @@ local function UpdateHealth(frame, unit)
 
     UpdateHealthColor(frame, unit)
 end
-
+local function UpdateUnitTarget(frame, unit)
+    local targetUnit = unit.."target"
+    if UnitExists(targetUnit) then
+        local threatStatus = SpecialThreatStatus(unit)
+        -- threatStatus = "aggro_lost"
+        if threatStatus == "aggro_lost" then
+            frame.unitTargetText:Show()
+            local targetName = UnitName(targetUnit)
+            local _, class = UnitClass(targetUnit)
+            local color = C_ClassColor.GetClassColor(class)
+            frame.unitTargetText:SetTextColor(color:GetRGB())
+            frame.unitTargetText:SetText(targetName)
+            return
+        end
+    end
+    frame.unitTargetText:Hide()
+end
+function UnitEventHandler:UNIT_TARGET(event, unit)
+    UpdateUnitTarget(self, unit)
+end
 function UnitEventHandler:UNIT_HEALTH(event, unit)
     UpdateHealth(self, unit)
 end
@@ -474,7 +496,10 @@ function UnitEventHandler:UNIT_MAXHEALTH(event, unit)
 end
 UnitEventHandler.UNIT_CONNECTION = UnitEventHandler.UNIT_HEALTH
 UnitEventHandler.UNIT_FLAGS = UnitEventHandler.UNIT_HEALTH
-UnitEventHandler.UNIT_THREAT_LIST_UPDATE = UnitEventHandler.UNIT_HEALTH
+UnitEventHandler.UNIT_THREAT_LIST_UPDATE = function(...)
+    UnitEventHandler.UNIT_HEALTH(...)
+    UnitEventHandler.UNIT_TARGET(...)
+end
 
 
 
@@ -794,6 +819,7 @@ function NugNameplates:NAME_PLATE_UNIT_ADDED(event, unit)
     UpdateUnitCast(frame, unit)
     UpdateRaidIcon(frame, unit)
     UpdateAuras(frame, unit)
+    UpdateUnitTarget(frame, unit)
 
     -- frame.npcID = GetUnitNPCID(unit)
 
@@ -880,6 +906,8 @@ local PostCreate = function (self, button, icons, index, debuff)
     end
 end
 
+    local ENUM_ROLE_TANK = 0
+    local ENUM_ROLE_HEALER = 1
     SpecialThreatStatus = function(unit)
         -- if unit == 'player' or UnitIsUnit('player',unit) then return end
 
@@ -898,29 +926,32 @@ end
             end
 
             -- Off tank detection will probably fail to secret values, disabling
-            --[=[
             if not status or status < 3 then
                 -- player isn't tanking; get current target
-                local tank_unit = unit..'target'
+                local tankUnit = unit..'target'
+                -- local unitIsNotSelf = UnitIsUnit(tank_unit,'player')
 
-                if UnitExists(tank_unit) and not UnitIsUnit(tank_unit,'player') then
-                    if  UnitGroupRolesAssigned(tank_unit) == "TANK" or
-                        (not UnitIsPlayer(tank_unit) and UnitPlayerControlled(tank_unit))
-                    then
-                        threatStatus = "aggro_offtank"
-                    else
-                        threatStatus = "aggro_lost"
+                if UnitExists(tankUnit) then
+                    local tankUnitRole = UnitGroupRolesAssignedEnum(tankUnit)
+                    if canaccessvalue(tankUnitRole) then
+                        if tankUnitRole == ENUM_ROLE_TANK or UnitIsPlayerControlledOrGroupMember(tankUnit)
+                        then
+                            threatStatus = "aggro_offtank"
+                        else
+                            threatStatus = "aggro_lost"
+                        end
+                    -- else
+                    --     print("can't access tank role")
                     end
                 end
             end
-            ]=]
 
         else
             if status and IsInGroup() and IsInInstance() and not UnitIsPlayer(unit) then
                 if status == 1 then
                     threatStatus = "aggro_transitioning"
-                -- elseif status >= 2 then
-                    -- threatStatus = "aggro_lost"
+                elseif status >= 2 then
+                    threatStatus = "aggro_gained"
                 end
             end
         end
@@ -1499,6 +1530,15 @@ function ns.SetupFrame(self, unit)
         self.questIcon = questIcon
 
 
+        local unitTargetText = health:CreateFontString();
+        unitTargetText:SetFont(nameFont, 10, "OUTLINE")
+        unitTargetText:SetWidth(healthbar_width/2)
+        unitTargetText:SetHeight(healthbar_height)
+        unitTargetText:SetJustifyH("RIGHT")
+        unitTargetText:SetTextColor(1,1,1)
+        unitTargetText:SetPoint("RIGHT", health, "BOTTOMRIGHT", 0, -3)
+        self.unitTargetText = unitTargetText
+
         -- if not isClassic then
             local castbar = CreateFrame("StatusBar", nil, self)
 
@@ -1820,7 +1860,6 @@ function ns.SetupFrame(self, unit)
 
 
         self:RegisterEvent("UNIT_THREAT_SITUATION_UPDATE", OnHealthEvent)
-
 
         do
             local raidicon = self:CreateTexture(nil, "OVERLAY")
