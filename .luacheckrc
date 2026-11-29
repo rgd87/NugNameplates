@@ -154,5 +154,11 @@ globals = {
     "UnitEmpoweredChannelDuration",
     "UnitHealthPercent",
     "Enum",
+    "canaccessvalue",
+    "GetLocale",
+    "UnitNameplateShowsWidgetsOnly",
+    "UnitIsGameObject",
+    "UnitIsPlayerControlledOrGroupMember",
+    "UnitGroupRolesAssignedEnum",
     "AnchorUtil"
 }

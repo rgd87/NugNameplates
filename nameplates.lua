@@ -16,7 +16,9 @@ local filterOwnSpells = false
 
 local LSM = LibStub("LibSharedMedia-3.0")
 -- LSM:Register("statusbar", "Gradient", [[Interface\AddOns\Aptechka\gradient.tga]])
--- LSM:Register("font", "AlegreyaSans-Medium", [[Interface\AddOns\Nug\AlegreyaSans-Medium.ttf]],  GetLocale() ~= "enUS" and 15)
+-- LSM:Register("font", "AlegreyaSans-Medium", [[Interface\AddOns\NugNameplates\AlegreyaSans-Medium.ttf]],  GetLocale() ~= "enUS" and 15)
+LSM:Register("font", "AlegreyaSans-Bold", [[Interface\AddOns\NugNameplates\fonts\AlegreyaSans-Bold.ttf]],  GetLocale() ~= "enUS" and 15)
+LSM:Register("font", "AlegreyaSans-ExtraBold", [[Interface\AddOns\NugNameplates\fonts\AlegreyaSans-ExtraBold.ttf]],  GetLocale() ~= "enUS" and 15)
 
 local texture = "Interface\\BUTTONS\\WHITE8X8"
 local shieldTexture = "Interface\\AddOns\\NugNameplates\\shieldtex.tga"
@@ -430,7 +432,8 @@ end
 
 local sparkCurve = C_CurveUtil.CreateCurve();
 sparkCurve:SetType(Enum.LuaCurveType.Step)
-sparkCurve:AddPoint(0.0, 1);
+sparkCurve:AddPoint(0.0, 0);
+sparkCurve:AddPoint(0.0001, 1);
 sparkCurve:AddPoint(1.0, 0);
 local function UpdateHealth(frame, unit)
     local healthBar = frame.Health
@@ -475,6 +478,7 @@ local function UpdateUnitTarget(frame, unit)
         -- threatStatus = "aggro_lost"
         if threatStatus == "aggro_lost" then
             frame.unitTargetText:Show()
+            frame.unitTargetText.bg:Show()
             local targetName = UnitName(targetUnit)
             local _, class = UnitClass(targetUnit)
             local color = C_ClassColor.GetClassColor(class)
@@ -484,6 +488,7 @@ local function UpdateUnitTarget(frame, unit)
         end
     end
     frame.unitTargetText:Hide()
+    frame.unitTargetText.bg:Hide()
 end
 function UnitEventHandler:UNIT_TARGET(event, unit)
     UpdateUnitTarget(self, unit)
@@ -755,6 +760,60 @@ function NugNameplates:QUEST_LOG_UPDATE(event, unit)
     self:ForEachNameplate(UpdateQuestStatus)
 end
 
+
+local function hideBlizzardFrame(frame)
+	if(frame) then
+		frame:UnregisterAllEvents()
+		frame:SetRolesets('alwaysBlocked')
+
+		local health = frame.healthBar or frame.healthbar or frame.HealthBar or (frame.HealthBarsContainer and frame.HealthBarsContainer.healthBar)
+		if(health) then
+			health:UnregisterAllEvents()
+		end
+
+		local power = frame.manabar or frame.ManaBar
+		if(power) then
+			power:UnregisterAllEvents()
+		end
+
+		local castbar = frame.castBar or frame.spellbar or frame.CastingBarFrame or (frame.CastBarsContainer and frame.CastBarsContainer.castBar)
+		if(castbar) then
+			castbar:UnregisterAllEvents()
+		end
+
+		local altpowerbar = frame.powerBarAlt or frame.PowerBarAlt
+		if(altpowerbar) then
+			altpowerbar:UnregisterAllEvents()
+		end
+
+		local buffFrame = frame.BuffFrame or frame.AurasFrame
+		if(buffFrame) then
+			buffFrame:UnregisterAllEvents()
+		end
+
+		local petFrame = frame.petFrame or frame.PetFrame
+		if(petFrame) then
+			petFrame:UnregisterAllEvents()
+		end
+
+		local totFrame = frame.totFrame
+		if(totFrame) then
+			totFrame:UnregisterAllEvents()
+		end
+
+		local ccRemoverFrame = frame.CcRemoverFrame
+		if(ccRemoverFrame) then
+			ccRemoverFrame:UnregisterAllEvents()
+		end
+
+		local debuffFrame = frame.DebuffFrame
+		if(debuffFrame) then
+			debuffFrame:UnregisterAllEvents()
+		end
+	end
+end
+
+
 function NugNameplates:NAME_PLATE_UNIT_ADDED(event, unit)
     local nameplate = C_NamePlate.GetNamePlateForUnit(unit)
     if not nameplate then return end
@@ -781,6 +840,11 @@ function NugNameplates:NAME_PLATE_UNIT_ADDED(event, unit)
         default_nameplate.selectionHighlight:Hide()
         default_nameplate:SetAlpha(0)
         default_nameplate.selectionHighlight:SetAlpha(0)
+        hideBlizzardFrame(default_nameplate)
+
+
+        default_nameplate.WidgetContainer:SetParent(nameplate)
+		default_nameplate.SoftTargetFrame:SetParent(nameplate)
     end
 
     NugNameplates:PLAYER_TARGET_CHANGED()
@@ -1531,13 +1595,25 @@ function ns.SetupFrame(self, unit)
 
 
         local unitTargetText = health:CreateFontString();
-        unitTargetText:SetFont(nameFont, 10, "OUTLINE")
-        unitTargetText:SetWidth(healthbar_width/2)
+        unitTargetText:SetDrawLayer("ARTWORK", 4)
+        local unitTargetNameFont = LSM:Fetch("font", "AlegreyaSans-ExtraBold")
+        unitTargetText:SetFont(unitTargetNameFont, 12)
+        -- unitTargetText:SetWidth(healthbar_width/2)
         unitTargetText:SetHeight(healthbar_height)
         unitTargetText:SetJustifyH("RIGHT")
         unitTargetText:SetTextColor(1,1,1)
         unitTargetText:SetPoint("RIGHT", health, "BOTTOMRIGHT", 0, -3)
         self.unitTargetText = unitTargetText
+
+        local unitTargetBG = health:CreateTexture();
+        unitTargetBG:SetDrawLayer("ARTWORK", 3)
+        unitTargetBG:SetTexture(flat)
+        unitTargetBG:SetVertexColor(0,0,0, 0.8)
+        unitTargetBG:SetPoint("TOPLEFT", unitTargetText, "TOPLEFT", -1, 0)
+        unitTargetBG:SetPoint("BOTTOMRIGHT", unitTargetText, "BOTTOMRIGHT", 1, -1)
+        unitTargetBG:Hide()
+        unitTargetText.bg = unitTargetBG
+        -- unitTargetBG:SetAllPoints(unitTargetText)
 
         -- if not isClassic then
             local castbar = CreateFrame("StatusBar", nil, self)
